@@ -1,0 +1,6 @@
+flask
+textblob
+matplotlib
+wordcloud
+nltk
+PyPDF2

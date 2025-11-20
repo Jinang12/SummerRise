@@ -15,7 +15,15 @@ def text_summarize(text):
     stop_words = set(stopwords.words('english'))
     words = [word for word in words if word.isalnum() and word not in stop_words]
 
+    # early exits for empty inputs
+    if not sentences:
+        return ""
+
     frequency_dist = FreqDist(words)
+    if not frequency_dist:
+        # if no meaningful words (e.g. all stopwords), fallback to first two sentences
+        return ' '.join(sentences[:2])
+
     max_freq = max(frequency_dist.values())
     sentence_scores = {}
 
@@ -35,15 +43,39 @@ def sentiment_analysis(text):
     analysis = TextBlob(text)
     sentiment = SentimentIntensityAnalyzer()
     sent = sentiment.polarity_scores(text)
-    result = ""
-    if analysis.sentiment.polarity > 0:
-        result = "Positive"
-    elif analysis.sentiment.polarity < 0:
-        result = "Negative"
+    # Use the VADER compound score to create human-friendly labels
+    compound = sent.get('compound', 0.0)
+    pos = sent.get('pos', 0.0)
+    neu = sent.get('neu', 0.0)
+    neg = sent.get('neg', 0.0)
+
+    if compound >= 0.6:
+        intensity = "Very Positive"
+        emotion = "happy"
+    elif compound >= 0.2:
+        intensity = "Positive"
+        emotion = "pleasant"
+    elif compound > -0.2:
+        intensity = "Neutral"
+        emotion = "neutral"
+    elif compound > -0.6:
+        intensity = "Negative"
+        emotion = "sad"
     else:
-        result = "Neutral"
-    result = result + " : " + str(sent)
-    return result
+        intensity = "Very Negative"
+        emotion = "angry"
+
+    # Also incorporate TextBlob polarity for a second opinion (polarity in [-1,1])
+    tb_pol = analysis.sentiment.polarity
+    if abs(tb_pol) >= 0.6:
+        tb_intensity = "strong"
+    elif abs(tb_pol) >= 0.2:
+        tb_intensity = "mild"
+    else:
+        tb_intensity = "neutral"
+
+    # Return a human-readable description and a brief numeric breakdown (rounded)
+    return f"{intensity} ({emotion}) — VADER: pos={pos:.2f}, neu={neu:.2f}, neg={neg:.2f}, compound={compound:.3f}; TextBlob: polarity={tb_pol:.3f} ({tb_intensity})"
          
 
 def word_cloud(text, filename):
